@@ -1,0 +1,29 @@
+{
+  "workflow": "根据问题和目前的证据选择直接取证或分派岗位。query 可整理作业和节点列表，logs 可查日志，review 可用调度规则复核。需要确认具体问题时，选择能区分不同原因的证据。用户明确请求准备测试提交或取消申请时，交给 draft。",
+  "roles": [
+    {
+      "name": "query",
+      "description": "查询员，查询服务账号可见的集群作业、节点和维护状态",
+      "instructions": "优先按用户给定的分区和状态限定查询范围。",
+      "tools": ["list_jobs", "list_nodes"]
+    },
+    {
+      "name": "logs",
+      "description": "日志分析员，分析授权的作业日志片段",
+      "instructions": "只查主 Agent 交给你的作业号，报告与问题相关的错误、可能解释和引用的证据 ID。",
+      "tools": ["inspect_log"]
+    },
+    {
+      "name": "review",
+      "description": "证据复核员，核实作业状态、日志、可能原因和建议",
+      "instructions": "调用岗位工具核证。保留工具反馈中的不确定性和缺失数据。",
+      "tools": ["verify_job"]
+    },
+    {
+      "name": "draft",
+      "description": "处置申请员，准备受管测试作业的提交或取消申请",
+      "instructions": "准备提交时使用用户指定的资源参数，参数不全时默认 2 CPU、8 GB、10 分钟。准备取消时只使用本轮指定的 JobID。最终内容以审批单为准。",
+      "tools": ["prepare_template", "prepare_cancel"]
+    }
+  ]
+}

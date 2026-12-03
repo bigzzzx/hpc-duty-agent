@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hpc-duty-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "User-scoped Slurm operations assistant with evidence and reviewed actions"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.32,<1",
+    "python-dotenv>=1,<2",
+    "PyYAML>=6,<7",
+    "tzdata; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+agent = ["deepagents==0.7.43", "langchain-openai>=1.8,<2", "langgraph-checkpoint-sqlite>=3,<4", "socksio>=1,<2"]
+ssh = ["paramiko>=3.5,<5"]
+test = ["httpx>=0.27,<1"]
+
+[project.scripts]
+hpc-agent = "hpc_agent.__main__:main"
+
+[tool.setuptools]
+packages = ["hpc_agent"]
+
+[tool.setuptools.package-data]
+hpc_agent = ["*.json", "skill_library/*/SKILL.md", "skill_library/*/workflow.json"]
+
+[tool.setuptools.data-files]
+"share/hpc-duty-agent/web" = ["web/*.html", "web/*.css", "web/*.js"]

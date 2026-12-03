@@ -1,0 +1,6 @@
+{
+  "steps": [
+    {"role": "logs", "tool": "inspect_log"},
+    {"role": "review", "tool": "verify_job"}
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "jobs": [
+    {
+      "id": "84217",
+      "name": "mesh-solve",
+      "partition": "BICP_Comm_1",
+      "state": "OUT_OF_MEMORY",
+      "cpus": 8,
+      "mem": 32,
+      "gpu": 0,
+      "node": "cpu-04",
+      "elapsed": "00:16:42",
+      "updated": "08:56",
+      "program": "./mesh-solve case.yaml",
+      "limit": 60
+    },
+    {
+      "id": "84221",
+      "name": "matrix-train",
+      "owner": "wang",
+      "partition": "BICP_Top_1",
+      "state": "RUNNING",
+      "cpus": 12,
+      "mem": 48,
+      "gpu": 1,
+      "node": "gpu-01",
+      "elapsed": "00:08:00",
+      "updated": "08:52"
+    },
+    {
+      "id": "84220",
+      "name": "mesh-post",
+      "partition": "BICP_Comm_1",
+      "state": "PENDING",
+      "cpus": 4,
+      "mem": 16,
+      "gpu": 0,
+      "reason": "Priority",
+      "elapsed": "00:00:00",
+      "updated": "08:49"
+    },
+    {
+      "id": "84219",
+      "name": "gpu-smoke",
+      "partition": "BICP_Test",
+      "state": "PENDING",
+      "cpus": 4,
+      "mem": 16,
+      "gpu": 1,
+      "reason": "Resources",
+      "elapsed": "00:00:00",
+      "updated": "08:47"
+    },
+    {
+      "id": "84215",
+      "name": "fft-sweep",
+      "partition": "BICP_Comm_1",
+      "state": "RUNNING",
+      "cpus": 16,
+      "mem": 64,
+      "gpu": 0,
+      "node": "cpu-02",
+      "elapsed": "00:32:00",
+      "updated": "08:28"
+    },
+    {
+      "id": "84212",
+      "name": "io-baseline",
+      "partition": "BICP_Test",
+      "state": "COMPLETED",
+      "cpus": 4,
+      "mem": 8,
+      "gpu": 0,
+      "node": "test-01",
+      "elapsed": "00:05:12",
+      "updated": "08:21"
+    },
+    {
+      "id": "84210",
+      "owner": "mei",
+      "name": "grid-prep",
+      "partition": "BICP_Top_1",
+      "state": "NODE_FAIL",
+      "cpus": 8,
+      "mem": 32,
+      "gpu": 1,
+      "node": "gpu-03",
+      "elapsed": "00:03:50",
+      "updated": "08:14"
+    },
+    {
+      "id": "84208",
+      "name": "mesh-verify",
+      "partition": "BICP_Comm_1",
+      "state": "COMPLETED",
+      "cpus": 4,
+      "mem": 16,
+      "gpu": 0,
+      "node": "cpu-05",
+      "elapsed": "00:06:24",
+      "updated": "08:06"
+    },
+    {
+      "id": "84204",
+      "name": "gpu-check",
+      "partition": "BICP_Test",
+      "state": "RUNNING",
+      "cpus": 2,
+      "mem": 8,
+      "gpu": 1,
+      "node": "gpu-test-01",
+      "elapsed": "02:00:00",
+      "updated": "07:00"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "gpu-01",
+      "partition": "BICP_Top_1",
+      "state": "ALLOCATED"
+    },
+    {
+      "name": "gpu-02",
+      "partition": "BICP_Top_1",
+      "state": "IDLE"
+    },
+    {
+      "name": "gpu-03",
+      "partition": "BICP_Top_1",
+      "state": "DOWN",
+      "reason": "Not responding"
+    },
+    {
+      "name": "cpu-02",
+      "partition": "BICP_Comm_1",
+      "state": "MIXED"
+    },
+    {
+      "name": "cpu-04",
+      "partition": "BICP_Comm_1",
+      "state": "IDLE"
+    },
+    {
+      "name": "cpu-05",
+      "partition": "BICP_Comm_1",
+      "state": "IDLE"
+    },
+    {
+      "name": "test-01",
+      "partition": "BICP_Test",
+      "state": "IDLE"
+    },
+    {
+      "name": "test-02",
+      "partition": "BICP_Test",
+      "state": "DRAIN",
+      "reason": "Planned maintenance",
+      "maintenance": "M-014",
+      "window": "08:00–12:00"
+    },
+    {
+      "name": "gpu-test-01",
+      "partition": "BICP_Test",
+      "state": "ALLOCATED"
+    }
+  ]
+}
