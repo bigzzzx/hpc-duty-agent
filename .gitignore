@@ -5,7 +5,9 @@ __pycache__/
 build/
 dist/
 .hpc-agent/
+.hpc-agent-*/
 .pytest_cache/
 *.sqlite*
 .env
+*.docx
 ~$*.docx

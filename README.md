@@ -11,13 +11,20 @@
 需要 Python 3.11 或更新版本。进入项目目录后，在虚拟环境安装并启动服务。
 
 ```text
-python --version                   # 确认 ≥ 3.11；版本过低时换 python3.11 或升级
+python --version                              # 确认 ≥ 3.11；版本过低时换 python3.11 或升级
 python -m venv .venv --upgrade-deps
 # 激活虚拟环境后运行
-python -m pip install -e ".[agent,test]"
-.venv\Scripts\hpc-agent.exe serve  # Windows
-.venv/bin/hpc-agent serve          # Linux、macOS
+python -m pip install -e ".[agent,test]"      # 本机演示
+python -m pip install -e ".[agent,ssh,test]"  # 需要直连 Slurm 时再加上 ssh
+.venv\Scripts\hpc-agent.exe serve             # Windows
+.venv/bin/hpc-agent serve                     # Linux、macOS
 ```
+
+安装时常见的三种情况：
+
+- **Windows 的 `python` 指向应用商店占位程序。** 如果 `where python` 输出 `...\WindowsApps\python.exe`，它不是真正的解释器，`python -m venv` 会静默失败、`.venv` 目录建不出来。先装 Python 3.11+（python.org 安装包或 `winget install Python.Python.3.12`），重开终端后再试。
+- **只装 `.[agent,test]` 不能用 SSH 模式。** 直连真实集群需要 `.[ssh]`，否则启动时报「SSH 模式需要安装项目的 .[ssh] 依赖」。只做本机演示时不需要。
+- **访问 PyPI 超时或连接被重置。** 国内网络可加镜像，例如 `python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[agent,ssh,test]"`。
 
 激活虚拟环境后（Windows: `.venv\Scripts\Activate.ps1`，Linux: `source .venv/bin/activate`），后续命令可以直接用 `hpc-agent` 代替完整的 `.venv` 路径。
 

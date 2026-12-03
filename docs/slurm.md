@@ -49,11 +49,11 @@ $env:HPC_AGENT_HOME = ".hpc-agent\idle-pilot"
 | `HPC_SSH_PORT`、`HPC_SSH_KNOWN_HOSTS` | 默认端口 22，默认读取本机 `~/.ssh/known_hosts` 中已核对的主机密钥。 |
 | `HPC_SSH_SLURM_BIN` | Slurm 客户端的远端绝对目录。省略时使用远端 SSH 命令环境的 PATH。 |
 | `HPC_SSH_LOG_ROOT` | 授权日志的远端 Linux 绝对目录，默认使用远端 SSH 主目录。日志读取需要节点上有 Python 3.6 或更新版本。 |
-| `HPC_SSH_LEGACY_LOG_PREFIX` | 旧版记账缺少输出路径时使用的文件名前缀，默认 `slurm-`。站点使用 `smoke_test_<JobID>.out/.err` 时可配置为 `smoke_test_`。 |
+| `HPC_SSH_LEGACY_LOG_PREFIX` | 旧版记账缺少输出路径时的首选文件名前缀，默认 `slurm-`。该前缀只是优先尝试，取不到会再按 JobID 在工作目录中发现日志，因此站点命名不统一时也可以留空不配。 |
 
 工作台复用认证连接执行 `sinfo`、`squeue`、`sacct` 和 `sstat`。中断会标记受影响的巡检数据，后续采集重新建立 SSH 连接。能否看到其他用户的作业，以及日志是否可读，由远端 Slurm 和文件权限决定。站点维护和 GPU 采样仍由 Linux 部署模式接入。
 
-旧版 `sacct` 缺少 `StdOut` 或 `StdErr` 时，SSH 模式会在匹配的 `WorkDir` 核对同一作业号的默认 `slurm-<JobID>.out`。配置站点前缀后会核对对应的 `.out` 和 `.err`。远端读取时验证目录、文件 UID、链接数和文件修改时间。文件位置或命名超出覆盖范围时，调查保留调度和作业步骤证据。 [Slurm 默认输出路径](https://slurm.schedmd.com/sbatch.html#OPT_output) · [数组作业默认输出](https://slurm.schedmd.com/job_array.html#file_names)
+旧版 `sacct` 缺少 `StdOut` 或 `StdErr` 时，SSH 模式先按配置的命名规则核对 `WorkDir` 下的 `<前缀><JobID>.out/.err`，取不到再列出该目录中文件名含 JobID 的普通文件逐个核对，因此 `smoke_test_<JobID>.out`、`cpu_work_test_<JobID>.out` 等按脚本命名的日志都能识别，不要求站点统一前缀。远端读取时验证目录、文件 UID、链接数和文件修改时间。工作目录里确实没有对应文件，或未通过上述校验时，调查保留调度和作业步骤证据，并在进度中说明未取得日志的原因。 [Slurm 默认输出路径](https://slurm.schedmd.com/sbatch.html#OPT_output) · [数组作业默认输出](https://slurm.schedmd.com/job_array.html#file_names)
 
 证据区分别标记输出日志和错误日志。`StdOut` 和 `StdErr` 指向同一文件时显示为「输出与错误日志」。规则模式可识别 Slurm 批处理脚本的 `command not found`，定位命令与行号，并用同作业 `.batch` 的退出码核对。日志不可读时保留调度和作业步骤证据，跨用户取证授权见 [后续任务](../todo.txt)。 [Bash 退出状态](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html)
 
