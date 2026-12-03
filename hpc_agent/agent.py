@@ -604,7 +604,11 @@ def _build_tools(
         def fetch() -> str:
             evidence = investigation.read_logs(job_id)
             labels = "、".join(dict.fromkeys(item["label"] for item in evidence))
-            investigation.observe(f"已读取{labels}。" if evidence else "没有取得可读取的匹配日志片段。")
+            if evidence:
+                investigation.observe(f"已读取{labels}。")
+            else:
+                note = getattr(investigation.cluster, "log_note", "")
+                investigation.observe("没有取得可读取的匹配日志片段。" + (f"（{note}）" if note else ""))
             return json.dumps([_model_excerpt(item) for item in evidence], ensure_ascii=False)
 
         return read_job(job_id, fetch)

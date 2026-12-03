@@ -183,6 +183,8 @@ class Cluster:
         self._cache: dict = {}
         self._calls: deque = deque()
         self._site: dict = {}
+        # 最近一次 logs() 未取得证据的原因，供调查进度和页面提示使用。
+        self.log_note = ""
         self._slurm_conf = os.getenv("SLURM_CONF") if mode == "live" else None
         if ssh:
             self.owner, self.workdir = ssh.identity()
@@ -489,13 +491,16 @@ class Cluster:
                 or (expected_owner is not None and owner != expected_owner)):
             raise ClusterError("当前作业实例与原调查不一致")
         when = job["sampled_at"]
+        self.log_note = ""
         if self.mode == "demo":
             if job_id == "84217":
                 item = _evidence(job_id, LOG_LABELS["stdout"], "slurm-84217.out · 第 38 行",
                                  "slurmstepd: Detected 1 oom_kill event in StepId=84217.batch.", when)
                 return [dict(item, logStream="stdout")]
+            self.log_note = "演示数据没有该作业的日志样例"
             return []
         if not submit_time or submit_time == "Unknown":
+            self.log_note = "记账未记录提交时间，无法核对日志归属"
             return []
         legacy_log_paths = False
         try:
@@ -507,7 +512,8 @@ class Cluster:
                 format_ += ",StdOut,StdErr"
             raw = self._read(["sacct", "--local", "-X", "-nP", "--user", owner, "--jobs", job_id,
                               "--format", format_], fresh=before is not None)
-        except ClusterError:
+        except ClusterError as exc:
+            self.log_note = f"读取记账失败：{exc}"
             return []
         array_job_id, _, array_task = job_id.partition("_")
         if array_task:
@@ -520,13 +526,13 @@ class Cluster:
         allowed_names = self.log_names(job_id, legacy=legacy_log_paths)
         found = []
         seen = set()
+        workflow = ""
         for id_, user, uid, submitted, wd, *paths in _rows(raw, 5 if legacy_log_paths else 7):
             if (id_, user, submitted) != (job_id, owner, submit_time) or not uid.isdecimal():
                 continue
             if legacy_log_paths:
                 # Older sacct clients record WorkDir but not the output path.
                 paths = allowed_names[:1] if allowed_names == self.log_names(job_id) else allowed_names
-            time_filter = {"not_before": submitted} if legacy_log_paths else {}
             streams_by_path = {}
             for stream, pattern in zip(("stdout", "stderr"), paths):
                 if not pattern:
@@ -540,22 +546,73 @@ class Cluster:
                 streams_by_path[target] = "combined" if target in streams_by_path else stream
             for target, stream in streams_by_path.items():
                 seen.add(target)
-                if before is not None:
-                    if target.name not in before:
-                        continue
-                    excerpt = self._tail(target, owner_uid=int(uid), limit=48 * 1024,
-                                         before=before[target.name], **time_filter)
-                else:
-                    excerpt = self._tail(target, owner_uid=int(uid), limit=65536 if expanded else 16384,
-                                         **time_filter)
-                if excerpt is not None:
-                    text, offset = excerpt
-                    origin = " · 工作目录与已配置的命名规则" if legacy_log_paths else ""
-                    item = _evidence(job_id, LOG_LABELS[stream], f"{target.name}{origin} · 字节 {offset} 起",
-                                     text, _iso_now())
-                    item.update(logStream=stream, logFile=target.name, logOffset=offset,
-                                submitted=submitted, jobOwner=owner)
+                item = self._log_evidence(
+                    job_id, owner, target, stream, uid, submitted, legacy=legacy_log_paths,
+                    before=before, expanded=expanded,
+                    origin="工作目录与已配置的命名规则" if legacy_log_paths else "")
+                if item:
                     found.append(item)
+            if not found and legacy_log_paths and self._ssh:
+                # Older accounting omits the output path and site names are not predictable:
+                # match the work directory by JobID instead of relying on one prefix.
+                found = self._logs_by_job_id(job_id, owner, submit_time, wd, uid, submitted,
+                                             before=before, expanded=expanded)
+                workflow = f"工作目录 {wd} 按作业号匹配"
+        if not found and not self.log_note:
+            self.log_note = workflow or "工作目录中没有找到与该作业号匹配的日志文件"
+        return found
+
+    def _log_evidence(self, job_id: str, owner: str, target, stream: str, uid: str, submitted: str,
+                      *, legacy: bool, before: dict[str, int] | None, expanded: bool,
+                      origin: str = "") -> dict | None:
+        """Read one verified log window and turn it into evidence."""
+        time_filter = {"not_before": submitted} if legacy else {}
+        if before is not None:
+            if target.name not in before:
+                return None
+            excerpt = self._tail(target, owner_uid=int(uid), limit=48 * 1024,
+                                 before=before[target.name], **time_filter)
+        else:
+            excerpt = self._tail(target, owner_uid=int(uid), limit=65536 if expanded else 16384,
+                                 **time_filter)
+        if excerpt is None:
+            return None
+        text, offset = excerpt
+        suffix = f" · {origin}" if origin else ""
+        item = _evidence(job_id, LOG_LABELS[stream], f"{target.name}{suffix} · 字节 {offset} 起",
+                         text, _iso_now())
+        item.update(logStream=stream, logFile=target.name, logOffset=offset,
+                    submitted=submitted, jobOwner=owner)
+        return item
+
+    def _logs_by_job_id(self, job_id: str, owner: str, submit_time: str, workdir: str, uid: str,
+                        submitted: str, *, before: dict[str, int] | None,
+                        expanded: bool) -> list[dict]:
+        """Find log files whose name contains the JobID, whatever the site naming is."""
+        root = PurePosixPath(self.workdir)
+        directory = PurePosixPath(workdir)
+        if not directory.is_absolute():
+            directory = root / directory
+        try:
+            names = self._ssh.log_candidates(root, directory, job_id, owner_uid=int(uid),
+                                             submitted=submitted)
+        except ClusterError as exc:
+            self.log_note = f"枚举工作目录失败：{exc}"
+            return []
+        if not names:
+            self.log_note = f"工作目录 {workdir} 中没有文件名含 {job_id} 的日志"
+            return []
+        found = []
+        for name in names:
+            stream = "stderr" if name.endswith(".err") else "stdout"
+            item = self._log_evidence(job_id, owner, directory / name, stream, uid,
+                                      submitted, legacy=True, before=before, expanded=expanded,
+                                      origin="工作目录按作业号匹配")
+            if item:
+                found.append(item)
+        if not found:
+            self.log_note = (f"工作目录 {workdir} 中匹配到 {len(names)} 个文件，"
+                             f"但没有通过属主、修改时间或普通文件校验")
         return found
 
     def _tail(self, target: PurePosixPath | Path, *, owner_uid: int, limit: int = 16384,

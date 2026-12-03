@@ -45,9 +45,58 @@ def tail_log(root: Path, target: Path, *, owner_uid: int, limit: int,
             os.close(fd)
 
 
+def list_logs(root: Path, directory: Path, job_id: str, *, owner_uid: int,
+              not_before: Optional[str] = None, limit: int = 20) -> list:
+    """List regular files whose name contains job_id, without following links."""
+    try:
+        resolved = directory if directory.is_absolute() else root / directory
+        parts = resolved.relative_to(root).parts
+    except ValueError:
+        return []
+    if ".." in parts:
+        return []
+    fds = []
+    names = []
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW
+        fds.append(os.open(root, flags | os.O_DIRECTORY))
+        for part in parts:
+            fds.append(os.open(part, flags | os.O_DIRECTORY, dir_fd=fds[-1]))
+        handle = fds[-1]
+        submitted = (datetime.strptime(not_before, "%Y-%m-%dT%H:%M:%S").timestamp()
+                     if not_before else None)
+        for name in sorted(os.listdir(handle)):
+            if job_id not in name or "/" in name or name in (".", ".."):
+                continue
+            try:
+                info = os.stat(name, dir_fd=handle, follow_symlinks=False)
+            except OSError:
+                continue
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != owner_uid or info.st_nlink != 1:
+                continue
+            if submitted is not None and info.st_mtime < submitted:
+                continue
+            names.append(name)
+            if len(names) >= limit:
+                break
+        return names
+    except (OSError, ValueError):
+        return []
+    finally:
+        for fd in reversed(fds):
+            os.close(fd)
+
+
 if __name__ == "__main__":
     # SSH runs this source with python3 - and passes the validated request as arguments.
-    root, target, uid, size, previous, submitted = sys.argv[1:]
-    print(json.dumps(tail_log(Path(root), Path(target), owner_uid=int(uid),
-                              limit=int(size), before=int(previous) if previous else None,
-                              not_before=submitted or None)))
+    arguments = sys.argv[1:]
+    if arguments and arguments[0] == "list":
+        root, directory, job_id, uid, submitted, limit = arguments[1:]
+        print(json.dumps(list_logs(
+            Path(root), Path(directory), job_id, owner_uid=int(uid),
+            not_before=submitted or None, limit=int(limit))))
+    else:
+        root, target, uid, size, previous, submitted = arguments
+        print(json.dumps(tail_log(Path(root), Path(target), owner_uid=int(uid),
+                                  limit=int(size), before=int(previous) if previous else None,
+                                  not_before=submitted or None)))

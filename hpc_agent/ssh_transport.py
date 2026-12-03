@@ -120,6 +120,22 @@ class SshTransport:
             raise ClusterError("远端日志读取未返回有效结果")
         return result[0], result[1]
 
+    def log_candidates(self, root: PurePosixPath, directory: PurePosixPath, job_id: str, *,
+                       owner_uid: int, submitted: str | None, limit: int = 20) -> list[str]:
+        """List files in the job work directory whose name contains the JobID."""
+        argv = ["python3", "-", "list", str(root), str(directory), job_id, str(owner_uid),
+                submitted or "", str(limit)]
+        raw = self._run(argv, "远端日志文件枚举", stdin=_LOG_HELPER)
+        try:
+            result = json.loads(raw)
+        except ValueError:
+            raise ClusterError("远端日志枚举未返回有效结果") from None
+        if not isinstance(result, list) or not all(
+                isinstance(name, str) and name and "/" not in name and name not in (".", "..")
+                for name in result):
+            raise ClusterError("远端日志枚举未返回有效结果")
+        return result[:limit]
+
     def _run(self, argv: list[str], subject: str, *, stdin: bytes = b"") -> str:
         with self._lock:
             transport = self._connect()
