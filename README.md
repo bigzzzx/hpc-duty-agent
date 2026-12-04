@@ -84,7 +84,7 @@ ssh -p 22 your-linux-user@cluster-login.example.org
 
 ### 第三步：安装依赖并启动
 
-已有 `.venv` 时可以跳过 `python -m venv`。`--ssh-password` 会提示输入 SSH 密码（和上一步 `ssh` 命令使用同一个密码），已有可用 SSH 密钥时可省略该参数。下面启动的是只读工作台；需要演示审批时加上 `--simulate-operations`。
+已有 `.venv` 时可以跳过 `python -m venv`。`--ssh-password` 会提示输入 SSH 密码（和上一步 `ssh` 命令使用同一个密码），已有可用 SSH 密钥时可省略该参数。
 
 ```powershell
 python -m venv .venv
@@ -93,6 +93,8 @@ python -m venv .venv
 ```
 
 启动后会提示输入 SSH 密码，在这里填写（不会显示在屏幕上）即可连接到集群。
+
+上面的命令用于查询真实 Slurm。需要为符合条件的本账号测试作业启用真实取消审批时，用 `hpc-agent serve --ssh-password --real-test-cancel --port 18765`。巡检只生成待审单，审批人用启动时打印的 `idle-test-admin-token` 路径读取令牌并登录，批准后服务才会复核并执行。使用独立的 `HPC_AGENT_HOME` 保存真实审批记录。 [真实测试取消范围与启动设置](docs/slurm.md#真实测试取消)
 
 这个安装命令即可运行规则模式的 SSH 查询。需要模型助手时，安装 `.[ssh,agent]` 并参考 [`sample.env`](sample.env) 中的模型配置。**密码和主机密钥核对只需要做一次**，后续启动会复用已确认的主机指纹；`--ssh-password` 每次都需要（或配置 SSH 密钥后省略）。
 
@@ -162,7 +164,7 @@ Web 的集群作业、分区与节点、巡检提醒页面在可见时每 30 秒
 
 集群作业默认展示当前队列与最近 24 小时的可见记账，每页 10 条。已采集的终态作业记账保存在 SQLite，结束超过 24 小时后可从「历史作业」按作业号、名称或所有者查询。按作业号调查优先读 Slurm，在源记录不可用时使用本地归档。归档从新版本运行后开始累积，也保存按 JobID 调回的终态记录。原始 stdout/stderr 的可读性取决于站点文件保留与权限。
 
-巡检日报默认显示最新一份，从「历史日报」选择日期时单独读取对应的 SQLite 归档。集群和作业统计来自出报时采集的数据，作业事项可以搜索和分页。旧日报能从归档摘要恢复已记录的数字，缺少的统计显示为「—」。作业名行内展开参考 Open OnDemand 的 Active Jobs，双栏状态检查借鉴 Grafana 用独立面板呈现数据的做法，使用值班台现有的视图和数据源。 [Open OnDemand Active Jobs](https://osc.github.io/ood-documentation/release-2.0/applications/active-jobs.html) · [Grafana 面板说明](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/create-dashboard/)
+巡检日报默认显示最新一份，从「历史日报」选择日期时单独读取对应的 SQLite 归档。当前仓库在北京时间工作日 09:00 后首次运行定时任务时生成当天日报。它保存采集时的节点、当前队列，以及向 Slurm 查询最近一天得到的可见记账。09:00 是计划出报时间，统计窗口随实际采集时刻滚动。刷新页面读取已归档日报，作业巡检事项可以搜索和分页。旧日报能从归档摘要恢复已记录的数字，缺少的统计显示为「—」。作业名行内展开参考 Open OnDemand 的 Active Jobs，双栏状态检查借鉴 Grafana 用独立面板呈现数据的做法，使用值班台现有的视图和数据源。 [Open OnDemand Active Jobs](https://osc.github.io/ood-documentation/release-2.0/applications/active-jobs.html) · [Grafana 面板说明](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/create-dashboard/)
 
 ## 使用技能与申请取消
 
